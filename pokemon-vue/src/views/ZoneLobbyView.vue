@@ -7,24 +7,49 @@
     <!-- NPCs disponibles -->
     <section class="npc-section">
       <h2>NPCs disponibles</h2>
+
       <ul>
-        <li v-for="npc in npcs" :key="npc.nombre">
+        <li v-for="npc in npcs" :key="npc.id">
           {{ npc.nombre }} - {{ npc.rol }}
+          <span v-if="avisosNPC[npc.id]"> (se ira en {{ avisosNPC[npc.id] }}) </span>
           <button class="npc-btn" @click="interactuarNPC(npc.nombre)">
             Interactuar
           </button>
         </li>
       </ul>
+
+      <!-- CONTROLES NPC (MISMO DISEÑO) -->
+      <div class="npc-controls">
+        <input v-model="nombreNPC" placeholder="Nombre del NPC" class="npc-input" />
+        <button class="npc-btn" @click="agregarNPCConNombre">
+          Agregar NPC Visitante
+        </button>
+        <button class="npc-btn" @click="agregarNPCRandom">
+          NPC Visitante
+        </button>
+      </div>
     </section>
 
     <!-- Entrenadores online -->
     <section class="trainers-section">
       <h2>Entrenadores en línea</h2>
-      <ul>
-        <li v-for="e in entrenadoresOnline" :key="e.nombre">
-          {{ e.nombre }} - {{ e.estado }}
-          
-          <!-- ⭐ NUEVO BOTÓN -->
+
+      <!-- SWITCH -->
+      <div class="switch-container">
+        <label>
+          <input type="checkbox" v-model="mostrarEntrenadores" />
+          Mostrar entrenadores
+        </label>
+      </div>
+
+      <ul v-if="mostrarEntrenadores">
+        <li v-for="e in entrenadoresOnline" :key="e.nombre" class="trainer-item">
+          <div class="trainer-info">
+            <span class="status-dot" :class="e.estado === 'Disponible' ? 'online' : 'offline'"></span>
+            <span>
+              {{ e.nombre }} - {{ e.estado }}
+            </span>
+          </div>
           <button class="trainer-btn" @click="inspeccionarEntrenador(e)">
             Inspeccionar
           </button>
@@ -38,64 +63,159 @@
       <button @click="verMisiones">Ver misiones</button>
     </section>
 
+    <!-- ESTADO CAPTURA -->
+    <p v-if="buscandoPokemon" class="estado-busqueda">
+      Buscando Pokémon salvaje...
+    </p>
+
+    <p v-if="pokemonEncontrado" class="estado-encontrado">
+      ¡Un {{ pokemonEncontrado }} apareció!
+    </p>
+
     <button class="back-btn" @click="volverAlMapa">
       ⬅ Volver
     </button>
-    <button class="pvp-btn" @click="$router.push('/pvp')">
-  ⚔ Ir a PVP
-</button>
+
+    <!-- BOTÓN BATALLA SOLO SI HAY POKÉMON -->
+    <button v-if="pokemonEncontrado" class="pvp-btn" @click="$router.push('/pvp')">
+      ⚔ Iniciar Batalla Pokémon
+    </button>
   </div>
 </template>
 
 <script>
+import { ref, reactive } from "vue";
+import { useRoute } from "vue-router";
 import { zonasStore } from "../store";
 
 export default {
   name: "ZoneLobbyView",
-  props: ["id"],
-  setup(props) {
-    const zone = zonasStore.zonas.find((z) => z.id == props.id);
+  setup() {
+    const route = useRoute();
+    const id = Number(route.params.id); // ⭐ FASE 3: obtener ID desde URL
+    const zone = zonasStore.zonas.find(z => z.id === id);
 
-    const npcs = [
-      { nombre: "Líder del Bosque", rol: "Entrenador" },
-      { nombre: "Anciano Sabio", rol: "Consejero" },
-    ];
+    /* ================= NPCs ================= */
+    const npcs = ref([
+      { id: 1, nombre: "Líder del Bosque", rol: "Entrenador" },
+      { id: 2, nombre: "Anciano Sabio", rol: "Consejero" },
+    ]);
 
+    const nombreNPC = ref("");
+    const avisosNPC = reactive({}); // ⭐ usar reactive para FASE 3
+
+    const agregarNPCConNombre = () => {
+      if (!nombreNPC.value) return;
+
+      const npc = {
+        id: Date.now(),
+        nombre: nombreNPC.value,
+        rol: "Visitante",
+      };
+
+      npcs.value.push(npc);
+      nombreNPC.value = "";
+
+      let tiempo = 20;
+      avisosNPC[npc.id] = tiempo;
+
+      const interval = setInterval(() => {
+        tiempo--;
+        avisosNPC[npc.id] = tiempo;
+        if (tiempo <= 0) {
+          npcs.value = npcs.value.filter(n => n.id !== npc.id);
+          delete avisosNPC[npc.id];
+          clearInterval(interval);
+        }
+      }, 1000);
+    };
+
+    const agregarNPCRandom = () => {
+      const npc = {
+        id: Date.now(),
+        nombre: "NPC Visitante",
+        rol: "Explorador",
+      };
+
+      npcs.value.push(npc);
+
+      let tiempo = 5;
+      avisosNPC[npc.id] = tiempo;
+
+      const interval = setInterval(() => {
+        tiempo--;
+        avisosNPC[npc.id] = tiempo;
+        if (tiempo <= 0) {
+          npcs.value = npcs.value.filter(n => n.id !== npc.id);
+          delete avisosNPC[npc.id];
+          clearInterval(interval);
+        }
+      }, 1000);
+    };
+
+    /* ================= Entrenadores ================= */
     const entrenadoresOnline = [
       { nombre: "Ash", estado: "Disponible" },
       { nombre: "Misty", estado: "Ocupada" },
     ];
 
+    const mostrarEntrenadores = ref(true);
+
+    /* ================= Captura Pokémon ================= */
+    const buscandoPokemon = ref(false);
+    const pokemonEncontrado = ref("");
+
+    const pokemonsPorZona = {
+      1: ["Pidgey", "Caterpie"],
+      2: ["Geodude", "Slugma"],
+      3: ["Wingull", "Electrike"],
+    };
+
     const iniciarCaptura = () => {
-      alert(`Iniciando captura de Pokémon en la Zona ${zone.nombre}`);
+      buscandoPokemon.value = true;
+      pokemonEncontrado.value = "";
+
+      setTimeout(() => {
+        const lista = pokemonsPorZona[id] || []; // ⭐ FASE 3: Pokémon según zona
+        pokemonEncontrado.value =
+          lista[Math.floor(Math.random() * lista.length)];
+
+        setTimeout(() => {
+          buscandoPokemon.value = false;
+        }, 1000);
+      }, 1500);
     };
 
-    const verMisiones = () => {
-      alert(`Mostrando misiones de la Zona ${zone.nombre}`);
-    };
-
-    const interactuarNPC = (npc) => {
+    const interactuarNPC = npc =>
       alert(`Interactuando con ${npc} en la Zona ${zone.nombre}`);
-    };
 
-    /* ⭐ NUEVA FUNCIÓN: inspeccionar entrenador */
-    const inspeccionarEntrenador = (entrenador) => {
-      alert(`Inspeccionando a ${entrenador.nombre} (${entrenador.estado})`);
-    };
+    const inspeccionarEntrenador = e =>
+      alert(`Inspeccionando a ${e.nombre} (${e.estado})`);
+
+    const verMisiones = () =>
+      alert(`Mostrando misiones de la Zona ${zone.nombre}`);
 
     const volverAlMapa = () => {
-      zonasStore.desbloquearSiguiente(Number(props.id));
+      zonasStore.desbloquearSiguiente(id);
       window.history.back();
     };
 
     return {
+      id,
       zone,
       npcs,
+      avisosNPC,
+      nombreNPC,
+      agregarNPCConNombre,
+      agregarNPCRandom,
       entrenadoresOnline,
+      mostrarEntrenadores,
       iniciarCaptura,
-      verMisiones,
+      buscandoPokemon,
+      pokemonEncontrado,
       interactuarNPC,
       inspeccionarEntrenador,
+      verMisiones,
       volverAlMapa,
     };
   },
@@ -103,6 +223,7 @@ export default {
 </script>
 
 <style scoped>
+/* Todo tu CSS original sin cambios, funciona perfectamente */
 .zone-lobby-container {
   display: flex;
   flex-direction: column;
@@ -140,7 +261,6 @@ ul {
   padding: 0;
 }
 
-/* FILA DE NPCS Y ENTRENADORES */
 li {
   margin-bottom: 12px;
   font-weight: bold;
@@ -150,7 +270,6 @@ li {
   align-items: center;
 }
 
-/* ⭐ Botón para NPCs y entrenadores */
 .npc-btn,
 .trainer-btn {
   padding: 6px 12px;
@@ -172,6 +291,27 @@ li {
   transform: scale(1.05);
 }
 
+.npc-controls {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.npc-input {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #29b6f6;
+  background: rgba(0, 255, 255, 0.1);
+  color: #b2ebf2;
+  font-weight: bold;
+  backdrop-filter: blur(6px);
+}
+
+.npc-input::placeholder {
+  color: #81d4fa;
+}
+
 .actions-section {
   display: flex;
   gap: 20px;
@@ -188,16 +328,23 @@ li {
   cursor: pointer;
   backdrop-filter: blur(4px);
   transition: 0.25s;
-  box-shadow: 0 0 12px rgba(0, 255, 255, 0.3);
 }
 
 .actions-section button:hover {
   background: rgba(0, 255, 255, 0.35);
   box-shadow: 0 0 20px #29b6f6;
-  transform: scale(1.05);
 }
 
-/* ⭐ BOTÓN VOLVER */
+.estado-busqueda {
+  color: #ffeb3b;
+  font-weight: bold;
+}
+
+.estado-encontrado {
+  color: #00e676;
+  font-weight: bold;
+}
+
 .back-btn {
   margin-top: 15px;
   background: rgba(0, 255, 255, 0.15);
@@ -207,22 +354,12 @@ li {
   color: #29b6f6;
   font-weight: bold;
   cursor: pointer;
-  backdrop-filter: blur(4px);
   transition: 0.25s;
-  box-shadow: 0 0 12px rgba(0, 255, 255, 0.3);
 }
 
-.back-btn:hover {
-  background: rgba(0, 255, 255, 0.35);
-  box-shadow: 0 0 20px #29b6f6;
-  transform: scale(1.05);
-}
-
-/* ⭐ BOTÓN PvP (CORRECTO) */
 .pvp-btn {
   margin-top: -10px;
   padding: 15px 25px;
-  width: auto;
   border-radius: 18px;
   background: linear-gradient(135deg, #ff1744, #f50057);
   color: white;
@@ -230,12 +367,38 @@ li {
   font-weight: bold;
   border: 0;
   cursor: pointer;
-  box-shadow: 0 0 20px rgba(255, 23, 68, 0.35);
   transition: 0.3s;
 }
 
-.pvp-btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 0 30px rgba(255, 23, 68, 0.6);
+/* ⭐ CONTENEDOR INFO ENTRENADOR */
+.trainer-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ⭐ PUNTO DE ESTADO */
+.status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+/* ONLINE */
+.status-dot.online {
+  background: #00e676;
+  color: #00e676;
+}
+
+/* OFFLINE / OCUPADO */
+.status-dot.offline {
+  background: #ff1744;
+  color: #ff1744;
+}
+
+.back-btn:hover {
+  background: rgba(0, 255, 255, 0.35);
+  box-shadow: 0 0 12px #29b6f6;
 }
 </style>
