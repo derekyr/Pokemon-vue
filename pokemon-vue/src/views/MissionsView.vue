@@ -3,7 +3,7 @@
     <h1 class="title">Misiones Disponibles</h1>
 
     <ul class="mission-list">
-      <li>🟡 Capturar 3 Pokémon</li>
+      <li>🟡 Capturar 5 Pokémon</li>
       <li>🔵 Explorar la Zona 1</li>
       <li>🔴 Ganar una batalla rápida</li>
     </ul>
