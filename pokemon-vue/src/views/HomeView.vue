@@ -2,7 +2,7 @@
   <div class="home-container">
     <div class="panel">
       <h1 class="title">Pokédex</h1>
-      <p class="subtitle">By Derek & Maria</p>
+      <p class="subtitle">By Derek</p>
 
       <router-link to="/seleccionar" class="start-btn">
         ✦ Escoger Pokemon
